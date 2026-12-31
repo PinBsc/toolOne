@@ -182,15 +182,19 @@ export async function estimateTokenGasLimit(
   to: string,
   amount: bigint,
 ): Promise<bigint> {
-  try {
-    const contract = new Contract(tokenAddress, ERC20_ABI, provider);
-    const estimated = await contract.transfer.estimateGas(to, amount, { from });
-    const padded = (estimated * 15n) / 10n;
-    const floor = padded < DEFAULT_TOKEN_GAS ? DEFAULT_TOKEN_GAS : padded;
-    return floor > MAX_TOKEN_GAS ? MAX_TOKEN_GAS : floor;
-  } catch {
-    return DEFAULT_TOKEN_GAS;
+  const contract = new Contract(tokenAddress, ERC20_ABI, provider);
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    try {
+      const estimated = await contract.transfer.estimateGas(to, amount, { from });
+      const padded = (estimated * 15n) / 10n;
+      const floor = padded < DEFAULT_TOKEN_GAS ? DEFAULT_TOKEN_GAS : padded;
+      return floor > MAX_TOKEN_GAS ? MAX_TOKEN_GAS : floor;
+    } catch (err) {
+      if (!isUncertainSendError(err) || attempt === 2) return DEFAULT_TOKEN_GAS;
+      await new Promise((resolve) => setTimeout(resolve, 400 * (attempt + 1)));
+    }
   }
+  return DEFAULT_TOKEN_GAS;
 }
 
 export async function readBalances(
