@@ -214,6 +214,13 @@ describe("chain id and errors", () => {
 
   it("treats a dropped response as uncertain and a clear rejection as not", () => {
     expect(isUncertainSendError(new Error("request timeout"))).toBe(true);
+    expect(isUncertainSendError(new Error("Load failed"))).toBe(true);
+    expect(isUncertainSendError(new Error("Failed to fetch"))).toBe(true);
+    expect(isDefiniteReject(new Error("Load failed"))).toBe(false);
+    expect(explainError(new Error("Load failed"))).toMatch(/连接失败|超时/);
+    expect(canAutoRetry("Load failed")).toBe(true);
+    expect(canAutoRetry(explainError(new Error("Load failed")))).toBe(true);
+    expect(canAutoRetry("Failed to fetch")).toBe(true);
     expect(isUncertainSendError(new Error("replacement fee too low"))).toBe(true);
     expect(isUncertainSendError(new Error("already known"))).toBe(true);
     expect(isUncertainSendError(new Error("insufficient funds"))).toBe(false);
@@ -236,6 +243,10 @@ describe("chain id and errors", () => {
     expect(canAutoRetry("节点没有返回交易结果，暂时不能确认 0xabc 这笔交易有没有广播。请先到区块浏览器查看，不要立刻重发。")).toBe(true);
     expect(canAutoRetry("节点连接失败或超时。可以换一个 RPC 再试。")).toBe(true);
     expect(canAutoRetry("余额不足，已取消，没有发出交易。")).toBe(false);
+    expect(canAutoRetry("当前代币转账 gas 已经高于生成计划时的估算。请重新生成计划。这次没有发出交易。")).toBe(false);
+    expect(explainError(new Error("当前代币转账 gas 已经高于生成计划时的估算。请重新生成计划。这次没有发出交易。"))).toContain(
+      "没有发出交易",
+    );
     expect(canAutoRetry("交易已上链但执行失败。转出的金额还在发送地址，只花了手续费。")).toBe(false);
     expect(canAutoRetry("代币交易已上链，但余额没有减少，主币没有继续转出。")).toBe(false);
     expect(canAutoRetry("已停止后续转账。已经发出的那一笔会继续上链。")).toBe(false);
