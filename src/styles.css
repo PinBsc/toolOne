@@ -6,7 +6,7 @@
   --line: #3c4d32;
   --text: #eef3e6;
   --muted: #a7b79a;
-  --faint: #738268;
+  --faint: #8b9b7e;
   --accent: #dff25a;
   --accent-ink: #17200a;
   --danger: #ff8d6b;
@@ -25,9 +25,13 @@
 
 * { box-sizing: border-box; }
 body { margin: 0; }
-button, input { font: inherit; }
+button, input, select { font: inherit; }
 button { cursor: pointer; }
 code { font-family: Consolas, "Cascadia Mono", monospace; }
+a { color: #d4e86a; text-underline-offset: 2px; }
+a:visited { color: #c5d86a; }
+summary { cursor: pointer; }
+.line-card summary { display: grid; gap: 2px; }
 
 .app {
   width: min(1180px, calc(100% - 32px));
@@ -67,7 +71,37 @@ h3 { margin: 0 0 8px; font-size: 16px; }
 .banner {
   background: #2a2616;
   color: var(--warn);
-  margin-bottom: 18px;
+  margin: 0 0 14px;
+  padding-left: 32px;
+  display: grid;
+  gap: 4px;
+}
+
+.steps {
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0 0 18px;
+  padding: 0;
+}
+
+.steps li {
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 8px 10px;
+  text-align: center;
+  color: var(--faint);
+  background: var(--panel);
+  font-size: 13px;
+}
+
+.steps li.done { color: var(--ok); border-color: #3d6a48; }
+.steps li.now {
+  color: var(--accent-ink);
+  background: var(--accent);
+  border-color: var(--accent);
+  font-weight: 700;
 }
 
 .layout {
@@ -105,6 +139,19 @@ input {
   padding: 10px 12px;
   outline: none;
 }
+
+input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  accent-color: var(--accent);
+}
+
+input::placeholder { color: #9aa88c; opacity: 1; }
 
 input:focus, select:focus { border-color: var(--accent); }
 
@@ -147,8 +194,7 @@ select {
 }
 
 .row { display: flex; gap: 8px; align-items: center; }
-.row input[type="checkbox"] { width: auto; }
-.check { color: var(--muted); font-size: 13px; display: flex; gap: 6px; align-items: center; }
+.check { color: var(--muted); font-size: 13px; display: flex; gap: 8px; align-items: center; width: fit-content; white-space: nowrap; }
 
 .actions, .plan-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
 
@@ -165,19 +211,35 @@ select {
 button:disabled { opacity: 0.45; cursor: not-allowed; }
 
 .alert { background: var(--danger-bg); color: var(--danger); margin-top: 12px; }
+.stack > .alert { margin-top: 0; }
 .ok-banner { background: #1c3322; color: var(--ok); border: 1px solid #3d6a48; border-radius: 14px; padding: 12px 14px; }
-.hint { color: var(--muted); background: transparent; font-size: 13px; }
+.hint { color: #c5d2b8; background: transparent; font-size: 13px; }
 .hint.warn { color: var(--warn); }
+.recover { background: #2a1c18; border-color: #8a4d38; }
+.recover-address { display: grid; gap: 8px; justify-items: start; }
+.confirm-finals { margin: 0; padding-left: 18px; display: grid; gap: 4px; }
+button:hover:not(:disabled) { filter: brightness(1.08); }
+button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible, summary:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
 .stack { display: grid; gap: 12px; }
 .muted { color: var(--muted); }
 .faint { color: var(--faint); font-size: 13px; }
 .mono, .addr { font-family: Consolas, "Cascadia Mono", monospace; font-variant-numeric: tabular-nums; }
 .break { overflow-wrap: anywhere; }
 
-.stats, .line-card, .recover, .log {
-  background: var(--panel-2);
+.stats, .line-card, .log, .recover {
   border-radius: 14px;
   padding: 12px;
+}
+
+.stats, .line-card, .log {
+  background: var(--panel-2);
+}
+
+.recover {
+  background: #2a1c18;
 }
 
 .stats { display: grid; gap: 6px; }
@@ -213,8 +275,13 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
 }
 
 @media (max-width: 860px) {
+  .app { width: min(1180px, calc(100% - 20px)); padding-top: 18px; }
   .layout { grid-template-columns: 1fr; }
   h1 { font-size: 30px; }
   .top { flex-direction: column; align-items: start; }
   .rpc-row { grid-template-columns: 1fr; }
+  .steps { grid-template-columns: 1fr 1fr; }
+  .steps li { border-radius: 12px; }
+  .banner { padding-left: 28px; font-size: 14px; line-height: 1.55; }
+  .banner li { text-wrap: pretty; }
 }
