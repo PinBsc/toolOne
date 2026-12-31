@@ -2,7 +2,7 @@ import { Contract, Transaction, TransactionResponse, Wallet, type JsonRpcProvide
 import { CHAINS, MAX_TOKEN_GAS, NATIVE_GAS_LIMIT } from "./chains";
 import { balanceNonceMismatchMessage, blocksAnotherSend, canAutoRetry, explainError, includedUnseenMessage, isDefiniteReject, isUncertainSendError, shortAddr, uncertainBroadcastMessage } from "./format";
 import { applyExecutionBump, feeExceedsPlan, fundingGap, nativeCanCover, priorityFee, spendableNative } from "./plan";
-import { assertSameChain, makeProvider, readBalances, readFeeData, readFeePerGas } from "./chainIo";
+import { assertSameChain, estimateTokenGasLimit, makeProvider, readBalances, readFeeData, readFeePerGas } from "./chainIo";
 import type { LinePlan, LineProgress, LogEntry, RunResult, TransferPlan } from "./types";
 
 const ERC20_ABI = ["function balanceOf(address) view returns (uint256)", "function transfer(address to, uint256 amount) returns (bool)"];
@@ -431,11 +431,6 @@ async function confirmedSweepable(readBalance: () => Promise<bigint>, fee: bigin
   return second === first && spendableNative(second, fee) != null;
 }
 
-function stopAfterMove(movedTo: string | undefined, movedKey: string | undefined): never {
-  if (!movedTo) throw new StoppedError();
-  throw new HopError(`已停止。代币已经在 ${movedTo}。手续费主币可能还停在上一地址，不要立刻重发。`, movedTo, true, movedKey);
-}
-
 async function finishHop(
   run: (resume: boolean) => Promise<void>,
   onRetry: (attempt: number) => void,
@@ -443,13 +438,12 @@ async function finishHop(
   onPlanUsed?: () => void,
 ): Promise<void> {
   let last: unknown;
-  let movedTo: string | undefined;
-  let movedKey: string | undefined;
+  let movedHop: HopError | undefined;
   let blocked: Error | undefined;
   const blockedStop = (): never => {
-    if (movedTo) stopAfterMove(movedTo, movedKey);
+    if (movedHop) throw movedHop;
     if (blocked) throw blocked;
-    stopAfterMove(movedTo, movedKey);
+    throw new StoppedError();
   };
   for (let attempt = 0; attempt < HOP_ATTEMPTS; attempt += 1) {
     if (signal.aborted) blockedStop();
@@ -460,8 +454,7 @@ async function finishHop(
     } catch (err) {
       last = err;
       if (err instanceof HopError && err.tokenMoved) {
-        movedTo = err.holderAddress;
-        movedKey = err.holderKey;
+        movedHop = err;
       }
       const message = err instanceof Error ? err.message : String(err);
       if (message.includes("已经上链") || message.includes("序号已经增加")) onPlanUsed?.();
@@ -672,7 +665,7 @@ async function forwardAll(
     const message = tokenMoved
       ? `${explainError(err)} 代币已经在下一地址 ${to}，后续手续费主币还没跟着过去。`
       : explainError(err);
-    throw new HopError(message, tokenMoved ? to : wallet.address, tokenMoved, tokenMoved ? nextKey : wallet.privateKey);
+    throw new HopError(message, wallet.address, tokenMoved, wallet.privateKey);
   }
 }
 
@@ -847,7 +840,10 @@ async function fundLine(
       );
     }
     if (err instanceof MaybeBroadcastError) {
-      if (!tokenMoved) throw err;
+      if (!tokenMoved) {
+        if (!err.holderKey) err.holderKey = start.privateKey;
+        throw err;
+      }
       throw new HopError(
         `代币已经在 ${target}。随后的主币转账没有得到明确结果，可能已经广播。请先到区块浏览器查看，不要立刻重发。`,
         target,
@@ -863,7 +859,7 @@ async function fundLine(
         holderKey,
       );
     }
-    throw new HopError(explainError(err), start.address, false);
+    throw new HopError(explainError(err), start.address, false, start.privateKey);
   }
 }
 
@@ -945,6 +941,18 @@ export async function runPlan(opts: {
       startTokenBalanceWei: balances.token,
     });
     if (!gap.ok) throw new Error("余额不足，已取消，没有发出交易。");
+    if (tokenAddress) {
+      const liveTokenGas = await estimateTokenGasLimit(
+        provider,
+        tokenAddress,
+        start.address,
+        plan.lines[0].finalAddress,
+        plan.lines[0].amountWei,
+      );
+      if (liveTokenGas > plan.tokenGasLimit) {
+        throw new Error("当前代币转账 gas 已经高于生成计划时的估算。请重新生成计划。这次没有发出交易。");
+      }
+    }
     const liveFee = await readAgain(() => readFeePerGas(provider));
     if (feeExceedsPlan(liveFee, plan.feePerGas)) {
       throw new Error("当前 gas 已经高于生成计划时留出的价格。请重新生成计划。这次没有发出交易。");
