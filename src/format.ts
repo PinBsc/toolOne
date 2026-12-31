@@ -51,7 +51,7 @@ export function canAutoRetry(message: string): boolean {
   if (/没有发出交易|已取消|余额不足|主币余额不够|主币不够|gas 已经高于|执行失败|拒绝了这笔转账|余额没有减少|私钥和生成计划|已停止/.test(message)) {
     return false;
   }
-  return /超时|没有返回交易结果|序号已经增加|可能已经广播|可能仍在打包|连接失败|网络|ECONN|socket hang up|failed to fetch|replacement|already known|nonce too low|underpriced/.test(
+  return /超时|没有返回交易结果|序号已经增加|可能已经广播|可能仍在打包|连接失败|网络|ECONN|socket hang up|failed to fetch|load failed|replacement|already known|nonce too low|underpriced/i.test(
     message,
   );
 }
@@ -66,7 +66,7 @@ function errorText(err: unknown): string {
 
 export function isUncertainSendError(err: unknown): boolean {
   const text = errorText(err);
-  return /timeout|ETIMEDOUT|NETWORK_ERROR|SERVER_ERROR|ECONNRESET|ECONNREFUSED|socket hang up|failed to fetch|network changed|could not coalesce|missing response|already known|replacement fee too low|replacement transaction underpriced|nonce has already been used|NONCE_EXPIRED/i.test(
+  return /timeout|ETIMEDOUT|NETWORK_ERROR|SERVER_ERROR|ECONNRESET|ECONNREFUSED|socket hang up|failed to fetch|load failed|network changed|could not coalesce|missing response|already known|replacement fee too low|replacement transaction underpriced|nonce has already been used|NONCE_EXPIRED/i.test(
     text,
   );
 }
@@ -95,15 +95,15 @@ export function explainError(err: unknown): string {
     return msg.length > 500 ? `${msg.slice(0, 500)}…` : msg;
   }
   if (/insufficient funds/i.test(msg)) {
-    return "余额不够支付这笔转账或手续费。资金还在发出这笔交易的地址上，用备份私钥可以继续处理。";
+    return "余额不够支付这笔转账或手续费。资金还在发出这笔交易的地址上，用该地址的私钥可以继续处理。";
   }
   if (/nonce too (?:low|high)|nonce has already been used|NONCE_EXPIRED|replacement transaction underpriced|replacement fee too low|already known/i.test(msg)) {
-    return "交易序号冲突。请等上一笔确认后再从备份继续。";
+    return "交易序号冲突。请等上一笔确认后再用该地址的私钥处理。";
   }
   if (/CALL_EXCEPTION|execution reverted|require\(false\)/i.test(msg)) {
-    return "这笔交易被拒绝了。资金还在发出交易的地址上，请看备份里的私钥。";
+    return "这笔交易被拒绝了。资金还在发出交易的地址上，请用该地址的私钥处理。";
   }
-  if (/ETIMEDOUT|SERVER_ERROR|failed to detect network|NETWORK_ERROR|could not coalesce|timeout/i.test(msg)) {
+  if (/ETIMEDOUT|SERVER_ERROR|failed to detect network|NETWORK_ERROR|could not coalesce|timeout|failed to fetch|load failed/i.test(msg)) {
     return "节点连接失败或超时。可以换一个 RPC 再试。";
   }
   return msg.length > 320 ? `${msg.slice(0, 320)}…` : msg;
